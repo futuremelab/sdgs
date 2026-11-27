@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SDGs 네비게이터</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Malgun Gothic", sans-serif; }
+    body { background-color: #f1f5f9; color: #0f172a; min-height: 100vh; padding-bottom: 40px; }
+    
+    header { background: #ffffff; border-bottom: 2px solid #cbd5e1; padding: 12px 16px; position: sticky; top: 0; z-index: 100; }
+    .header-box { max-width: 900px; margin: 0 auto; display: flex; justify-content: space-between; align-items: center; }
+    .brand-title { font-size: 18px; font-weight: 900; }
+    
+    .nav-bar { display: flex; gap: 4px; }
+    .nav-tab { padding: 6px 10px; border: 1px solid #cbd5e1; background: #ffffff; border-radius: 6px; font-size: 11px; font-weight: bold; cursor: pointer; }
+    .nav-tab.active { background: #10b981; color: white; border-color: #10b981; }
+
+    main { max-width: 900px; margin: 16px auto; padding: 0 16px; }
+    .step-view { display: none; }
+    .card-box { background: white; border: 1px solid #cbd5e1; border-radius: 16px; padding: 20px; box-shadow: 0 2px 6px rgba(0,0,0,0.04); }
+
+    .btn-green { background: #10b981; color: white; border: none; padding: 12px 20px; border-radius: 10px; font-size: 14px; font-weight: bold; cursor: pointer; width: 100%; transition: background 0.15s; }
+    .btn-green:hover { background: #059669; }
+    .btn-gray { background: #64748b; color: white; border: none; padding: 12px 20px; border-radius: 10px; font-size: 14px; font-weight: bold; cursor: pointer; width: 100%; transition: background 0.15s; }
+    .btn-gray:hover { background: #475569; }
+    .input-txt { width: 100%; padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; margin: 6px 0 14px 0; }
+
+    /* 1단계 그리드 */
+    .sdg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; margin-top: 14px; }
+    .sdg-card { border-radius: 10px; overflow: hidden; cursor: pointer; border: 1px solid #cbd5e1; background: white; transition: transform 0.15s ease; }
+    .sdg-card:hover { transform: translateY(-3px); }
+    .sdg-status { font-size: 11px; padding: 5px; text-align: center; color: #64748b; background: #f8fafc; font-weight: bold; border-top: 1px solid #e2e8f0; }
+    .sdg-status.done { color: #10b981; background: #ecfdf5; }
+
+    /* 2단계 매칭 게임 */
+    .game-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 8px; margin-top: 14px; }
+    .game-tile { background: white; border: 2px solid #cbd5e1; border-radius: 10px; min-height: 90px; padding: 6px; display: flex; align-items: center; justify-content: center; text-align: center; cursor: pointer; font-size: 12px; font-weight: bold; transition: 0.1s; }
+    .game-tile:active { transform: scale(0.95); }
+    .game-tile.selected { border-color: #10b981; background: #ecfdf5; box-shadow: 0 0 0 2px #34d399; }
+    .game-tile.matched { opacity: 0.2; background: #e2e8f0; border-color: transparent; cursor: default; pointer-events: none; }
+
+    /* 3단계 월드컵 카드 UI */
+    .wc-container { display: flex; gap: 16px; align-items: stretch; justify-content: center; position: relative; margin-top: 16px; }
+    .wc-card { flex: 1; max-width: 360px; border: 2px solid #cbd5e1; border-radius: 16px; padding: 16px; cursor: pointer; background: white; transition: all 0.2s ease; text-align: center; display: flex; flex-direction: column; align-items: center; box-shadow: 0 4px 6px rgba(0,0,0,0.03); }
+    .wc-card:hover { border-color: #10b981; transform: translateY(-4px); box-shadow: 0 10px 20px rgba(16,185,129,0.15); }
+    .wc-card:active { transform: scale(0.98); }
+    .wc-vs-badge { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background: #1e293b; color: white; font-weight: 900; font-size: 15px; width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center; border: 3px solid white; box-shadow: 0 4px 8px rgba(0,0,0,0.15); z-index: 10; }
+
+    /* 모달 */
+    .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.55); z-index: 1000; align-items: center; justify-content: center; padding: 16px; }
+    .modal-box { background: white; max-width: 440px; width: 100%; border-radius: 16px; padding: 22px; position: relative; box-shadow: 0 10px 25px rgba(0,0,0,0.2); max-height: 90vh; overflow-y: auto; }
+    .modal-close { position: absolute; top: 12px; right: 14px; background: none; border: none; font-size: 22px; cursor: pointer; font-weight: bold; color: #64748b; padding: 6px; z-index: 1010; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="header-box">
+      <div class="brand-title">🧭 SDGs 네비게이터</div>
+      <div class="nav-bar">
+        <button id="nav0" class="nav-tab active" onclick="switchView(0)">1.입장</button>
+        <button id="nav1" class="nav-tab" onclick="switchView(1)">2.탐색</button>
+        <button id="nav2" class="nav-tab" onclick="switchView(2)">3.게임</button>
+        <button id="nav3" class="nav-tab" onclick="switchView(3)">4.월드컵</button>
+        <button id="nav4" class="nav-tab" onclick="switchView(4)">5.리포트</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- STEP 0: 로그인 -->
+    <div id="view0" class="step-view" style="display: block;">
+      <div class="card-box" style="max-width: 380px; margin: 40px auto; text-align: center;">
+        <div style="font-size: 36px; margin-bottom: 8px;">🌍</div>
+        <h2 style="font-size: 20px; margin-bottom: 4px;">SDGs 진로 탐험대</h2>
+        <p style="font-size: 12px; color: #64748b; margin-bottom: 16px;">학번과 이름을 입력하고 시작하세요.</p>
+        <div style="text-align: left;">
+          <label style="font-size: 12px; font-weight: bold;">학번</label>
+          <input type="text" id="myStudentId" class="input-txt" value="20315" placeholder="예: 20315">
+          <label style="font-size: 12px; font-weight: bold;">이름</label>
+          <input type="text" id="myStudentName" class="input-txt" value="김지구" placeholder="예: 김지구">
+        </div>
+        <button type="button" class="btn-green" onclick="onLoginClick()">SDGs 탐험 시작하기 ➔</button>
+      </div>
+    </div>
+
+    <!-- STEP 1: 17개 목표 학습 -->
+    <div id="view1" class="step-view">
+      <div class="card-box">
+        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #e2e8f0; padding-bottom: 10px;">
+          <div>
+            <h2 style="font-size: 18px;">17개 지속가능발전목표 탐색</h2>
+            <p style="font-size: 12px; color: #64748b;">카드를 클릭해 UN 5P 분류와 핵심 질문을 확인하세요 (<span id="readTotal">0</span>/17 완료)</p>
+          </div>
+          <button class="btn-green" style="width: auto; padding: 8px 14px; font-size: 12px;" onclick="switchView(2)">매칭 게임 도전 ➔</button>
+        </div>
+        <div id="gridArea" class="sdg-grid"></div>
+      </div>
+    </div>
+
+    <!-- STEP 2: 스피드 매칭 게임 -->
+    <div id="view2" class="step-view">
+      <div class="card-box">
+        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #e2e8f0; padding-bottom: 10px;">
+          <div>
+            <h2 style="font-size: 18px;">스피드 매칭 챌린지 ⚡</h2>
+            <p style="font-size: 12px; color: #64748b;">공식 로고와 올바른 한글 목표 이름을 빠르게 짝지어보세요!</p>
+          </div>
+          <div style="text-align: right;">
+            <div style="font-size: 11px; color: #64748b;">남은 시간</div>
+            <div id="timerSec" style="font-size: 24px; font-weight: 900; color: #e11d48;">30s</div>
+          </div>
+        </div>
+
+        <div style="display: flex; justify-content: space-between; margin-top: 10px; font-size: 13px; font-weight: bold;">
+          <div>점수: <span id="currentScore" style="color: #10b981;">0</span>점</div>
+          <div>완료: <span id="currentPairs">0 / 12 짝</span></div>
+        </div>
+
+        <div id="gameBoard" class="game-grid"></div>
+
+        <div id="gameFinishBox" style="display: none; text-align: center; margin-top: 16px; padding: 16px; background: #f8fafc; border-radius: 12px;">
+          <h3 id="finishTitle">🎉 매칭 종료!</h3>
+          <p style="font-size: 13px; margin: 4px 0;">최종 점수: <strong id="scoreResult" style="color: #10b981; font-size: 18px;">0</strong>점</p>
+          <div id="rankList" style="text-align: left; background: white; padding: 10px; border-radius: 8px; border: 1px solid #cbd5e1; margin: 10px 0; font-size: 12px;">
+            <div>🏆 기기 내 기록 TOP 5</div>
+          </div>
+          <button class="btn-green" style="width: auto; padding: 10px 20px;" onclick="switchView(3)">나의 1Pick 목표 월드컵 시작하기 ➔</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- STEP 3: 16강 이상형 월드컵 -->
+    <div id="view3" class="step-view">
+      <div class="card-box" style="text-align: center;">
+        <h2 style="font-size: 20px; font-weight: bold; margin-bottom: 4px;">SDGs 1 Pick 월드컵 🏆</h2>
+        <p style="font-size: 13px; color: #64748b; margin-bottom: 16px;">내 마음을 가장 강하게 이끄는 가치와 목표를 선택하세요!</p>
+        
+        <div id="wcRoundText" style="font-size: 16px; font-weight: 900; color: #e11d48; margin-bottom: 16px; background:#fef2f2; padding:6px 16px; border-radius:20px; display:inline-block; border:1px solid #fecaca;">16강</div>
+
+        <div class="wc-container">
+          <div id="wcLeftBtn" class="wc-card"></div>
+          <div class="wc-vs-badge">VS</div>
+          <div id="wcRightBtn" class="wc-card"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- STEP 4: 심층 진로 리포트 -->
+    <div id="view4" class="step-view">
+      <div class="card-box" style="max-width: 620px; margin: 0 auto;">
+        <h2 style="font-size: 22px; font-weight: bold; text-align: center; margin-bottom: 16px; border-bottom: 2px solid #0f172a; padding-bottom: 10px;">나의 SDGs 심층 진로 리포트</h2>
+        <div id="finalReportArea" style="text-align: left;"></div>
+        
+        <div style="display: flex; gap: 10px; margin-top: 20px;">
+          <button type="button" class="btn-green" style="flex: 1;" onclick="alert('보고서 작성이 완료되었습니다! 화면을 캡처해 보관하세요.')">보고서 확인 완료</button>
+          <button type="button" class="btn-gray" style="flex: 1;" onclick="restartAll()">🔄 처음부터 다시 탐험하기</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- 상세 모달 -->
+  <div id="infoModal" class="modal-overlay" onclick="closeInfoModal(event)">
+    <div class="modal-box" onclick="event.stopPropagation();">
+      <button type="button" class="modal-close" onclick="forceCloseModal()">✕</button>
+      <div id="infoModalContent"></div>
+    </div>
+  </div>
+
+  <script>
+    var goals = [
+      { id: 1, name: "빈곤 퇴치", pCategory: "사람(People)", color: "#E5243B", img: "https://sdgs.un.org/sites/default/files/goals/E_SDG_Icons-01.jpg", 
+        desc: "누구나 기본적인 삶(의식주, 의료, 돌봄)을 누릴 수 있도록 사회적 안전망을 만드는 것", 
+        q: "갑자기 아프거나 일자리를 잃어도 다시 일어설 수 있는 든든한 사다리가 있다면?", 
+        kw: "주거권, 기본 생활권, 소득 격차, 복지 안전망",
+        issue: "디지털 소외계층 증가와 새로운 형태의 정보 및 돌봄 빈곤 현상 심화", 
+        jobs: "소셜 벤처 기획자, 디지털 포용 기술 개발자, 사회안전망 연구원", 
+        steep: "[사회/경제] 기술 양극화로 인한 새로운 사회적 배제를 방지하고, 취약계층의 복지 사다리를 설계하는 인재가 중요해집니다." },
+
+      { id: 2, name: "기아 종식", pCategory: "사람(People)", color: "#DDA63A", img: "https://sdgs.un.org/sites/default/files/goals/E_SDG_Icons-02.jpg", 
+        desc: "굶주리는 사람이 없게 하고, 영양가 있는 음식을 안정적으로 생산·공급하는 것", 
+        q: "한쪽에서는 음식물 쓰레기가 넘치는데, 왜 다른 쪽에서는 굶주림에 시달릴까?", 
+        kw: "음식물 쓰레기 업사이클링, 식량 안보, 스마트 농업, 영양 불균형",
+        issue: "기후 변화로 인한 곡물 수확량 급감과 전 세계적인 식량 수급 불안정", 
+        jobs: "스마트팜 시스템 엔지니어, 대체 단백질(푸드테크) 연구원, 식량 자원 데이터 분석가", 
+        steep: "[환경/기술] 극단적 기후 위기 속에서도 안정적인 먹거리를 확보하기 위한 스마트 농업과 생명공학 기술이 융합됩니다." },
+
+      { id: 3, name: "건강과 웰빙", pCategory: "사람(People)", color: "#4C9F38", img: "https://sdgs.un.org/sites/default/files/goals/E_SDG_Icons-03.jpg", 
+        desc: "신체적 질병 치료를 넘어 마음의 건강과 안전한 일상을 보장하는 것", 
+        q: "청소년의 학업 스트레스, 우울증도 우리가 함께 해결해야 할 건강 문제일까?", 
+        kw: "마음 건강(멘탈케어), 보건 의료 접근성, 감염병 대응, 교통안전",
+        issue: "청소년 마음 건강 위기와 초고령화 사회의 돌봄 인력 공백", 
+        jobs: "디지털 헬스케어 기획자, 청소년 마음건강 코치, 바이오 메디컬 연구원", 
+        steep: "[사회/기술] IT 기반 원격 진료와 AI 멘탈케어 서비스가 확대되며, 예방 중심의 보건 웰빙 산업이 크게 성장합니다." },
+
+      { id: 4, name: "양질의 교육", pCategory: "사람(People)", color: "#C5192D", img: "https://sdgs.un.org/sites/default/files/goals/E_SDG_Icons-04.jpg", 
+        desc: "사는 곳이나 경제력에 상관없이 누구나 평생 배우고 성장할 기회를 얻는 것", 
+        q: "디지털 기기가 없거나 장애가 있어도 원하는 공부를 마음껏 할 수 있는 교실은?", 
+        kw: "디지털 교육 격차, 특수교육 인프라, 직업 진로 탐색, 미래 역량 교육",
+        issue: "에듀테크 보급에 따른 디지털 정보 격차와 맞춤형 진로 교육 기회 불평등", 
+        jobs: "에듀테크 콘텐츠 기획자, AI 진로 코칭 개발자, 평생학습 큐레이터", 
+        steep: "[사회/기술] 인공지능 보조교사와 실감형 가상 교실이 정착되며, 개별 맞춤형 진로 역량 강화 교육이 핵심으로 떠오릅니다." },
+
+      { id: 5, name: "성평등", pCategory: "사람(People)", color: "#FF3A21", img: "https://sdgs.un.org/sites/default/files/goals/E_SDG_Icons-05.jpg", 
+        desc: "성별 때문에 기회를 제한받거나 차별·폭력의 대상이 되지 않는 세상을 만드는 것", 
+        q: "직업 선택이나 학교생활에서 무의식적으로 작동하는 고정관념에는 무엇이 있을까?", 
+        kw: "유리천장, 성별 고정관념 탈피, 안전한 일상, 대표성 확대",
+        issue: "디지털 공간에서의 편견 확산과 직무·채용 과정에서의 무의식적 차별", 
+        jobs: "조직 다양성(DEI) 컨설턴트, 기업 문화 혁신 디렉터, 평등 정책 연구원", 
+        steep: "[사회/문화] 성별에 구애받지 않고 개인의 잠재력을 발휘할 수 있는 포용적 조직 문화가 기업 경쟁력의 필수 기준이 됩니다." },
+
+      { id: 6, name: "깨끗한 물과 위생", pCategory: "사람(People)", color: "#26BDE2", img: "https://sdgs.un.org/sites/default/files/goals/E_SDG_Icons-06.jpg", 
+        desc: "누구나 안전한 식수를 마시고, 깨끗하고 안전한 화장실을 이용할 수 있는 환경", 
+        q: "매일 깨끗한 물을 마시고 손을 씻는 일이 당연하지 않은 곳이 있다면?", 
+        kw: "식수 정화 기술, 공중위생 시설, 수자원 오염 방지, 물 부족 대응",
+        issue: "기상이변으로 인한 가뭄 및 수질 오염 심화로 인한 글로벌 물 부족", 
+        jobs: "스마트 수자원 관리 엔지니어, 해수 담수화 연구원, 위생 인프라 디자이너", 
+        steep: "[환경/기술] IoT 센서를 이용한 누수 방지와 하수 재이용 등 수자원 순환 인프라 산업의 기술적 중요성이 높아집니다." },
+
+      { id: 7, name: "깨끗한 에너지", pCategory: "번영(Prosperity)", color: "#FCC30B", img: "https://sdgs.un.org/sites/default/files/goals/E_SDG_Icons-07.jpg", 
+        desc: "화석연료 대신 태양광, 풍력 등 오염물질이 나오지 않는 착한 에너지를 보급하는 것", 
+        q: "우리 학교 옥상과 통학로에서 스스로 전기를 만들어 쓸 수 있는 방법은 없을까?", 
+        kw: "신재생에너지, 에너지 전환, 제로에너지 빌딩, 에너지 취약계층",
+        issue: "화석연료 의존으로 인한 탄소 배출과 재생에너지 생산/저장의 한계", 
+        jobs: "신재생에너지 발전 연구원, 차세대 배터리 설계자, 에너지 그리드 매니저", 
+        steep: "[경제/기술] RE100과 탄소중립 달성을 위해 고효율 에너지 하베스팅과 차세대 전력망 구축이 핵심 산업으로 떠오릅니다." },
+
+      { id: 8, name: "양질의 일자리", pCategory: "번영(Prosperity)", color: "#A21942", img: "https://sdgs.un.org/sites/default/files/goals/E_SDG_Icons-08.jpg", 
+        desc: "노동의 가치를 정당하게 인정받고 안전하게 일하며 함께 성장하는 경제 시스템", 
+        q: "청소년 알바생의 권리는 잘 지켜지고 있을까? 로봇 시대에 인간다운 일자리는 뭘까?", 
+        kw: "근로기준법 준수, 공정무역, 사회적 경제, 청년 창업 생태계",
+        issue: "AI·로봇의 일자리 대체와 플랫폼 노동자의 권익 사각지대 발생", 
+        jobs: "청년 창업 멘토, 직업 전환(Reskilling) 컨설턴트, 공정무역 디렉터", 
+        steep: "[경제/사회] 정형화된 업무가 자동화됨에 따라 인간 중심의 창의적 직업과 협동조합형 사회적 기업 모델이 주목받습니다." },
+
+      { id: 9, name: "산업·혁신·인프라", pCategory: "번영(Prosperity)", color: "#FD6925", img: "https://sdgs.un.org/sites/default/files/goals/E_SDG_Icons-09.jpg", 
+        desc: "신기술과 편리한 기반시설(교통, 통신, 도시망)을 지속가능한 방식으로 구축하는 것", 
+        q: "휠체어를 탄 친구도 편리하게 이용할 수 있는 미래 모빌리티와 대중교통은?", 
+        kw: "배리어프리 인프라, 친환경 교통수단, 적정기술, 디지털 포용 기술",
+        issue: "노후화된 교통/도시 인프라와 장애인·노약자의 이동권 제약", 
+        jobs: "스마트 모빌리티(자율주행/UAM) 개발자, 유니버설 디자이너, 배리어프리 엔지니어", 
+        steep: "[기술/정치] 물리적·디지털 장벽을 허무는 포용적 기술(유니버설 디자인)이 스마트 인프라의 기본 원칙이 됩니다." },
+
+      { id: 10, name: "불평등 완화", pCategory: "번영(Prosperity)", color: "#DD1367", img: "https://sdgs.un.org/sites/default/files/goals/E_SDG_Icons-10.jpg", 
+        desc: "국내 및 국가 간 발생하는 모든 형태의 불평등을 줄여나갑니다.", 
+        q: "다문화 가정 학생, 이주 노동자, 장애인이 차별받지 않고 어울려 살려면 무엇이 필요할까?", 
+        kw: "다양성과 포용(DEI), 소수자 인권, 세대 간 격차, 디지털 정보 격차 해소",
+        issue: "자산 격차 심화 및 다문화 사회 진입에 따른 갈등과 편견", 
+        jobs: "포용 정책 분석가, 다문화 교육 코디네이터, AI 윤리 및 알고리즘 감시관", 
+        steep: "[사회/정치] 알고리즘 편향 방지 및 공정한 사회 제도 정비를 통해 기회의 사다리를 복원하는 정책 전문가가 요구됩니다." },
+
+      { id: 11, name: "지속가능한 도시", pCategory: "번영(Prosperity)", color: "#FD9D24", img: "https://sdgs.un.org/sites/default/files/goals/E_SDG_Icons-11.jpg", 
+        desc: "재난에 안전하고, 환경친화적이며, 누구에게나 편리한 살기 좋은 우리 동네 만들기", 
+        q: "밤길도 안심하고 걸을 수 있고, 쓰레기 분리배출이 즐거워지는 스마트한 우리 동네는?", 
+        kw: "셉테드(범죄예방디자인), 보행자 중심 거리, 재난 대비 인프라, 로컬 공동체",
+        issue: "기후 재난(도심 침수/열섬)과 구도심 쇠퇴로 인한 주거 환경 악화", 
+        jobs: "도시재생 크리에이터, 스마트 방재 시스템 설계자, 친환경 보행로 디자이너", 
+        steep: "[환경/사회] 근거리 생활권(15분 도시)과 재난 복원력을 갖춘 회복탄력적 스마트 시티 설계가 활발해집니다." },
+
+      { id: 12, name: "책임있는 소비·생산", pCategory: "지구(Planet)", color: "#BF8B2E", img: "https://sdgs.un.org/sites/default/files/goals/E_SDG_Icons-12.jpg", 
+        desc: "자원을 아끼고, 물건을 만들고 버리는 전 과정에서 환경 피해를 최소화하는 것", 
+        q: "패스트패션으로 버려지는 옷들과 넘쳐나는 플라스틱 포장재를 어떻게 줄일 수 있을까?", 
+        kw: "제로웨이스트, 새활용(업사이클링), 순환경제, 친환경 라벨링",
+        issue: "일회용 쓰레기 대란과 의류 폐기물로 인한 환경 오염", 
+        jobs: "업사이클링 패션 디자이너, 친환경 패키징 엔지니어, ESG 순환경제 컨설턴트", 
+        steep: "[경제/환경] 물건의 수명 주기 전체를 고려하여 쓰레기를 자원으로 재활용하는 순환경제(Circular Economy)가 비즈니스의 표준이 됩니다." },
+
+      { id: 13, name: "기후행동", pCategory: "지구(Planet)", color: "#3F7E44", img: "https://sdgs.un.org/sites/default/files/goals/E_SDG_Icons-13.jpg", 
+        desc: "지구온난화로 인한 기상이변을 막기 위해 온실가스를 감축하고 위기에 대응하는 것", 
+        q: "폭염과 폭우 같은 기상이변이 우리 일상과 미래 일자리에 어떤 변화를 가져올까?", 
+        kw: "탄소중립, 탄소발자국 줄이기, 기후 난민, 넷제로(Net-Zero)",
+        issue: "지구 평균 기온 상승으로 인한 가뭄, 폭염, 해수면 상승 등 기후 재난", 
+        jobs: "기후 테크(Climate-Tech) 스타트업 창업가, 탄소 배출권 거래 전문가, 기상 빅데이터 분석가", 
+        steep: "[환경/정치] 탄소 국경세 등 강력한 환경 규제가 도입되며, 기업과 국가의 최우선 경영 지표가 온실가스 감축으로 직결됩니다." },
+
+      { id: 14, name: "해양생태계 보전", pCategory: "지구(Planet)", color: "#0A97D9", img: "https://sdgs.un.org/sites/default/files/goals/E_SDG_Icons-14.jpg", 
+        desc: "바다 쓰레기를 줄이고 남획을 막아 바다 생태계를 건강하게 지키는 것", 
+        q: "우리가 버린 플라스틱이 미세플라스틱이 되어 우리 밥상으로 되돌아온다면?", 
+        kw: "미세플라스틱, 해양 쓰레기 정화, 지속가능한 어업, 산호초 복원",
+        issue: "바다로 흘러드는 미세플라스틱 오염과 해양 산성화로 인한 어족 자원 고갈", 
+        jobs: "해양 플라스틱 수거 로봇 개발자, 블루카본(해양 생태계 탄소흡수원) 연구원, 친환경 양식 전문가", 
+        steep: "[환경/기술] 바다의 탄소 흡수 능력을 극대화하고 생태계를 지키는 '블루 이코노미' 기술이 중요한 미래 산업으로 발전합니다." },
+
+      { id: 15, name: "육상생태계 보전", pCategory: "지구(Planet)", color: "#56C02B", img: "https://sdgs.un.org/sites/default/files/goals/E_SDG_Icons-15.jpg", 
+        desc: "산림 파괴를 멈추고 멸종위기 동식물을 지켜 흙과 숲을 회복시키는 것", 
+        q: "도시 개발로 보금자리를 잃은 꿀벌과 야생동물들이 우리 곁에 공존하게 하려면?", 
+        kw: "생물다양성, 도심 속 생태숲, 야생동물 로드킬 방지, 토양 보호",
+        issue: "무분별한 벌목 및 난개발로 인한 서식지 파괴와 생물다양성 감소", 
+        jobs: "야생동물 복원 생태학자, 산림 탄소 흡수 관리자, 드론 방재 조림 전문가", 
+        steep: "[환경/사회] 생물 다양성 보전이 인류 생존의 조건으로 부각되며, 도심 숲 조성 및 스마트 생태 모니터링 산업이 각광받습니다." },
+
+      { id: 16, name: "평화·정의·제도", pCategory: "평화(Peace)", color: "#00689D", img: "https://sdgs.un.org/sites/default/files/goals/E_SDG_Icons-16.jpg", 
+        desc: "폭력과 억압 없이 법과 제도가 공정하게 운영되며 누구나 의견을 낼 수 있는 사회", 
+        q: "사이버 불링이나 학교폭력 없는 학교, 학생의 목소리가 반영되는 학생회는 어떤 모습일까?", 
+        kw: "참여 민주주의, 학교폭력 예방, 투명한 의사결정, 아동·청소년 권리",
+        issue: "디지털 사이버 폭력의 만연과 허위 정보 확산에 따른 민주주의 위협", 
+        jobs: "사이버 범죄 수사관, 디지털 윤리 준법 감시인, 청소년 권익 옹호 변호사", 
+        steep: "[사회/정치] 가상 공간에서의 프라이버시 보호와 폭력 예방, 투명하고 청렴한 제도 운영을 돕는 리걸테크가 확산됩니다." },
+
+      { id: 17, name: "글로벌 파트너십", pCategory: "파트너십(Partnership)", color: "#19486A", img: "https://sdgs.un.org/sites/default/files/goals/E_SDG_Icons-17.jpg", 
+        desc: "전 세계의 정부, 기업, 시민, 청소년이 서로 연대하여 1~16번 목표를 함께 달성하는 것", 
+        q: "동네 문제 해결을 위해 주민자치센터, 인근 상인, 학교 동아리가 손을 잡는다면?", 
+        kw: "민관 협력, 지역사회 연대, 청소년 글로벌 네트워크, 오픈 데이터 공유",
+        issue: "국제 사회의 갈등과 범지구적 문제 해결을 위한 연대 부족", 
+        jobs: "국제기구 협력 조정관, 임팩트 펀드 투자 매니저, 사회적 연대 플랫폼 기획자", 
+        steep: "[정치/경제] 기후와 팬데믹 등 국경 없는 위기에 대처하기 위해 시민과 기업, 공공 기관을 잇는 파트너십 구축 역량이 필수가 됩니다." }
+    ];
+
+    var stu = { id: "20315", name: "김지구" };
+    var readMap = {};
+    var timer = null;
+    var score = 0;
+    var pairs = 0;
+    var pick = [];
+    var totalPairs = 12; 
+
+    var wcRound = 16;
+    var wcMatches = [];
+    var wcCurrentMatch = 0;
+    var wcWinners = [];
+
+    // 화면 전환
+    function switchView(n) {
+      for (var i = 0; i <= 4; i++) {
+        var el = document.getElementById("view" + i);
+        var tab = document.getElementById("nav" + i);
+        if (el) el.style.display = (i === n) ? "block" : "none";
+        if (tab) tab.className = (i === n) ? "nav-tab active" : "nav-tab";
+      }
+      window.scrollTo(0, 0);
+
+      try {
+        if (n === 1) renderGrid();
+        if (n === 2) setupGame();
+        if (n === 3) startWorldCup();
+      } catch (err) {
+        console.error("View initialization error:", err);
+      }
+    }
+
+    // 로그인
+    function onLoginClick() {
+      var idInput = document.getElementById("myStudentId");
+      var nameInput = document.getElementById("myStudentName");
+
+      var idVal = idInput ? idInput.value.trim() : "";
+      var nameVal = nameInput ? nameInput.value.trim() : "";
+
+      stu.id = idVal ? idVal : "20315";
+      stu.name = nameVal ? nameVal : "김지구";
+
+      switchView(1);
+    }
+
+    // 1단계 타일 생성
+    function renderGrid() {
+      var area = document.getElementById("gridArea");
+      if (!area || area.children.length > 0) return;
+      area.innerHTML = "";
+      for (var i = 0; i < goals.length; i++) {
+        (function(g) {
+          var div = document.createElement("div");
+          div.className = "sdg-card";
+          div.onclick = function() { showGoalInfo(g); };
+          div.innerHTML = '<img src="' + g.img + '" alt="' + g.name + '" style="width:100%; aspect-ratio:1/1; object-fit:cover; display:block;"><div id="st-' + g.id + '" class="sdg-status">확인 전</div>';
+          area.appendChild(div);
+        })(goals[i]);
+      }
+    }
+
+    function showGoalInfo(g) {
+      readMap[g.id] = true;
+      var totalEl = document.getElementById("readTotal");
+      if (totalEl) totalEl.innerText = Object.keys(readMap).length;
+      
+      var st = document.getElementById("st-" + g.id);
+      if (st) { st.className = "sdg-status done"; st.innerText = "✓ 학습완료"; }
+
+      var modalContent = document.getElementById("infoModalContent");
+      if (modalContent) {
+        modalContent.innerHTML = 
+          '<div style="display:flex; align-items:center; gap:12px; margin-bottom:12px;">' +
+            '<img src="' + g.img + '" alt="' + g.name + '" style="width:58px; height:58px; border-radius:8px; border:1px solid #e2e8f0; object-fit:cover;">' +
+            '<div>' +
+              '<span style="font-size:11px; font-weight:bold; background:#e0f2fe; color:#0369a1; padding:2px 8px; border-radius:12px;">' + g.pCategory + '</span>' +
+              '<h3 style="font-size:18px; font-weight:900; color:' + g.color + '; margin-top:2px;">' + g.id + '. ' + g.name + '</h3>' +
+            '</div>' +
+          '</div>' +
+          '<div style="background:#f8fafc; padding:12px; border-radius:8px; border:1px solid #e2e8f0; margin-bottom:10px;">' +
+            '<div style="font-size:12px; font-weight:bold; color:#475569; margin-bottom:4px;">📌 한 줄 정의</div>' +
+            '<div style="font-size:13px; line-height:1.4; color:#0f172a;">' + g.desc + '</div>' +
+          '</div>' +
+          '<div style="background:#ecfdf5; padding:12px; border-radius:8px; border:1px solid #a7f3d0; margin-bottom:10px;">' +
+            '<div style="font-size:12px; font-weight:bold; color:#065f46; margin-bottom:4px;">💡 학생용 핵심 질문</div>' +
+            '<div style="font-size:13px; color:#064e3b; line-height:1.4; font-weight:bold;">"' + g.q + '"</div>' +
+          '</div>' +
+          '<div style="font-size:12px; color:#64748b; margin-bottom:16px;"><strong>🔑 수업 키워드:</strong> ' + g.kw + '</div>' +
+          '<button type="button" class="btn-green" style="padding:10px; font-size:13px;" onclick="forceCloseModal()">확인 (닫기)</button>';
+      }
+
+      var modalEl = document.getElementById("infoModal");
+      if (modalEl) modalEl.style.display = "flex";
+    }
+
+    function closeInfoModal(e) {
+      if (e && e.target !== document.getElementById("infoModal")) return;
+      forceCloseModal();
+    }
+    function forceCloseModal() {
+      var modalEl = document.getElementById("infoModal");
+      if (modalEl) modalEl.style.display = "none";
+    }
+
+    // 2단계 스피드 매칭
+    function setupGame() {
+      clearInterval(timer);
+      score = 0; pairs = 0; pick = [];
+      document.getElementById("currentScore").innerText = "0";
+      document.getElementById("currentPairs").innerText = "0 / " + totalPairs + " 짝";
+      document.getElementById("gameFinishBox").style.display = "none";
+      document.getElementById("gameBoard").style.display = "grid";
+
+      var sample = goals.slice().sort(function() { return 0.5 - Math.random(); }).slice(0, totalPairs);
+      var deck = [];
+      for (var i = 0; i < sample.length; i++) {
+        deck.push({ id: sample[i].id, type: "IMG", html: '<img src="' + sample[i].img + '" style="width:100%; max-width:64px; border-radius:6px; pointer-events:none; display:block; margin:0 auto;">' });
+        deck.push({ id: sample[i].id, type: "NAME", html: '<div style="font-size:13px; font-weight:900; color:#0f172a; word-break:keep-all; line-height:1.2;">' + sample[i].name + '</div>' });
+      }
+      deck.sort(function() { return 0.5 - Math.random(); });
+
+      var board = document.getElementById("gameBoard");
+      board.innerHTML = "";
+      for (var j = 0; j < deck.length; j++) {
+        (function(c) {
+          var tile = document.createElement("div");
+          tile.className = "game-tile";
+          tile.innerHTML = c.html;
+          tile.onclick = function() { onTileClick(tile, c); };
+          board.appendChild(tile);
+        })(deck[j]);
+      }
+
+      var sec = 30;
+      document.getElementById("timerSec").innerText = sec + "s";
+      timer = setInterval(function() {
+        sec--;
+        document.getElementById("timerSec").innerText = sec + "s";
+        if (sec <= 0) { clearInterval(timer); finishMatchGame(false); }
+      }, 1000);
+    }
+
+    function onTileClick(tile, data) {
+      if (tile.className.indexOf("matched") !== -1 || pick.some(function(p) { return p.tile === tile; })) return;
+      if (pick.length >= 2) return;
+      tile.classList.add("selected");
+      pick.push({ tile: tile, data: data });
+
+      if (pick.length === 2) {
+        var c1 = pick[0], c2 = pick[1];
+        if (c1.data.id === c2.data.id && c1.data.type !== c2.data.type) {
+          setTimeout(function() {
+            c1.tile.className = "game-tile matched"; c2.tile.className = "game-tile matched";
+            score += 150; pairs++;
+            document.getElementById("currentScore").innerText = score;
+            document.getElementById("currentPairs").innerText = pairs + " / " + totalPairs + " 짝";
+            pick = [];
+            if (pairs === totalPairs) finishMatchGame(true);
+          }, 150);
+        } else {
+          setTimeout(function() { c1.tile.classList.remove("selected"); c2.tile.classList.remove("selected"); pick = []; }, 400);
+        }
+      }
+    }
+
+    // 서버 없이 로컬 스토리지 기반 랭킹 저장
+    function finishMatchGame(isSuccess) {
+      clearInterval(timer);
+      document.getElementById("gameBoard").style.display = "none";
+      document.getElementById("gameFinishBox").style.display = "block";
+      document.getElementById("finishTitle").innerText = isSuccess ? "🎉 매칭 퍼펙트 클리어!" : "⏱️ 시간 종료!";
+      document.getElementById("scoreResult").innerText = score;
+
+      try {
+        var rankData = JSON.parse(localStorage.getItem("sdg_local_ranks") || "[]");
+        var masked = stu.name.length > 2 ? stu.name[0] + "*" + stu.name.slice(-1) : stu.name[0] + "*";
+        rankData.push({ id: stu.id, name: masked, score: score });
+        rankData.sort(function(a, b) { return b.score - a.score; });
+        rankData = rankData.slice(0, 5);
+        localStorage.setItem("sdg_local_ranks", JSON.stringify(rankData));
+
+        var html = '<div style="font-weight:bold; color:#475569; margin-bottom:6px;">🏆 기기 내 기록 TOP 5</div>';
+        for (var i = 0; i < rankData.length; i++) {
+          html += '<div style="display:flex; justify-content:space-between; padding:4px 0; border-bottom:1px dashed #e2e8f0;">' +
+            '<span><strong>' + (i+1) + '위.</strong> ' + rankData[i].name + ' (' + rankData[i].id + ')</span><strong style="color:#10b981;">' + rankData[i].score + '점</strong></div>';
+        }
+        document.getElementById("rankList").innerHTML = html;
+      } catch (e) {
+        document.getElementById("rankList").innerHTML = "<div>점수 기록 완료: " + score + "점</div>";
+      }
+    }
+
+    // 3단계 이상형 월드컵 시작
+    function startWorldCup() {
+      var pool = goals.slice().sort(function() { return 0.5 - Math.random(); }).slice(0, 16);
+      wcRound = 16;
+      wcWinners = [];
+      wcMatches = [];
+      for (var i = 0; i < pool.length; i += 2) {
+        wcMatches.push([pool[i], pool[i+1]]);
+      }
+      wcCurrentMatch = 0;
+      renderWorldCupMatch();
+    }
+
+    function renderWorldCupMatch() {
+      var roundTitle = "";
+      if (wcRound === 16) roundTitle = "🏅 16강";
+      else if (wcRound === 8) roundTitle = "🥉 8강";
+      else if (wcRound === 4) roundTitle = "🥈 4강 (준결승)";
+      else if (wcRound === 2) roundTitle = "🏆 결승전";
+
+      var roundEl = document.getElementById("wcRoundText");
+      if (roundEl) {
+        roundEl.innerText = roundTitle + " (" + (wcCurrentMatch + 1) + "/" + wcMatches.length + ")";
+      }
+
+      var leftGoal = wcMatches[wcCurrentMatch][0];
+      var rightGoal = wcMatches[wcCurrentMatch][1];
+
+      var leftBtn = document.getElementById("wcLeftBtn");
+      var rightBtn = document.getElementById("wcRightBtn");
+
+      if (leftBtn && leftGoal) {
+        leftBtn.innerHTML =
+          '<div style="font-size:12px; font-weight:bold; color:#0284c7; background:#e0f2fe; padding:3px 10px; border-radius:12px; margin-bottom:10px;">' + leftGoal.pCategory + '</div>' +
+          '<img src="' + leftGoal.img + '" alt="' + leftGoal.name + '" style="width:130px; height:130px; border-radius:12px; object-fit:cover; margin-bottom:12px; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">' +
+          '<div style="font-size:18px; font-weight:900; color:' + leftGoal.color + '; margin-bottom:8px;">' + leftGoal.id + '. ' + leftGoal.name + '</div>' +
+          '<div style="font-size:13px; color:#475569; word-break:keep-all; line-height:1.4; padding:0 6px;">' + leftGoal.desc + '</div>';
+        leftBtn.onclick = function() { selectWcWinner(0); };
+      }
+
+      if (rightBtn && rightGoal) {
+        rightBtn.innerHTML =
+          '<div style="font-size:12px; font-weight:bold; color:#0284c7; background:#e0f2fe; padding:3px 10px; border-radius:12px; margin-bottom:10px;">' + rightGoal.pCategory + '</div>' +
+          '<img src="' + rightGoal.img + '" alt="' + rightGoal.name + '" style="width:130px; height:130px; border-radius:12px; object-fit:cover; margin-bottom:12px; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">' +
+          '<div style="font-size:18px; font-weight:900; color:' + rightGoal.color + '; margin-bottom:8px;">' + rightGoal.id + '. ' + rightGoal.name + '</div>' +
+          '<div style="font-size:13px; color:#475569; word-break:keep-all; line-height:1.4; padding:0 6px;">' + rightGoal.desc + '</div>';
+        rightBtn.onclick = function() { selectWcWinner(1); };
+      }
+    }
+
+    function selectWcWinner(sideIndex) {
+      var winner = wcMatches[wcCurrentMatch][sideIndex];
+      wcWinners.push(winner);
+      wcCurrentMatch++;
+
+      if (wcCurrentMatch >= wcMatches.length) {
+        if (wcRound === 2) {
+          makeMyReport(winner);
+        } else {
+          wcRound = wcRound / 2;
+          wcMatches = [];
+          for (var i = 0; i < wcWinners.length; i += 2) {
+            wcMatches.push([wcWinners[i], wcWinners[i+1]]);
+          }
+          wcWinners = [];
+          wcCurrentMatch = 0;
+          renderWorldCupMatch();
+        }
+      } else {
+        renderWorldCupMatch();
+      }
+    }
+
+    // 4단계 심층 진로 리포트 생성
+    function makeMyReport(target) {
+      var vision = "나의 미래 역량을 발휘하여 [" + target.name + "] 문제를 해결하는 지속가능한 미래 체인지메이커가 되겠습니다.";
+
+      var area = document.getElementById("finalReportArea");
+      if (area) {
+        area.innerHTML = 
+          '<div style="text-align:right; font-size:13px; color:#64748b; margin-bottom:12px;">탐험가: <strong>' + stu.id + ' ' + stu.name + '</strong></div>' +
+          
+          '<div style="background:' + target.color + '; color:white; padding:18px; border-radius:14px; margin-bottom:16px; display:flex; gap:16px; align-items:center;">' +
+            '<img src="' + target.img + '" style="width:76px; height:76px; border-radius:10px; border:2px solid white; object-fit:cover;">' +
+            '<div>' +
+              '<span style="font-size:12px; background:rgba(255,255,255,0.25); padding:2px 8px; border-radius:12px;">' + target.pCategory + '</span>' +
+              '<div style="font-size:20px; font-weight:bold; margin-top:4px;">' + target.id + '. ' + target.name + '</div>' +
+            '</div>' +
+          '</div>' +
+
+          '<div style="background:#f8fafc; padding:16px; border-radius:10px; border: 1px solid #cbd5e1; font-size:14px; line-height:1.5; margin-bottom:16px; text-align:center;">' +
+            '<div style="font-size:12px; color:#64748b; font-weight:bold; margin-bottom:4px;">💡 나의 진로 융합 비전 선언</div>' +
+            '<span style="color:#0f172a; font-weight:900; font-size:15px;">"' + vision + '"</span>' +
+          '</div>' +
+
+          '<div style="display:flex; flex-direction:column; gap:12px;">' +
+            '<div style="background:white; border:1px solid #e2e8f0; border-radius:10px; padding:14px; border-left:5px solid #ef4444;">' +
+              '<div style="font-size:12px; font-weight:bold; color:#ef4444; margin-bottom:4px;">🚨 핵심 사회 이슈</div>' +
+              '<div style="font-size:13px; color:#334155; line-height:1.5;">' + target.issue + '</div>' +
+            '</div>' +
+
+            '<div style="background:white; border:1px solid #e2e8f0; border-radius:10px; padding:14px; border-left:5px solid #8b5cf6;">' +
+              '<div style="font-size:12px; font-weight:bold; color:#8b5cf6; margin-bottom:4px;">🔮 미래 직업 및 STEEP 트렌드 예측</div>' +
+              '<div style="font-size:13px; color:#475569; line-height:1.5; margin-bottom:8px;">' + target.steep + '</div>' +
+              '<div style="background:#f1f5f9; padding:10px 12px; border-radius:8px; font-size:12px; font-weight:bold; color:#0f172a;">' +
+                '💼 추천 직업 분야: ' + target.jobs +
+              '</div>' +
+            '</div>' +
+          '</div>';
+      }
+
+      switchView(4);
+    }
+
+    // 전체 상태 초기화 및 0단계로 복귀 함수
+    function restartAll() {
+      if (timer) clearInterval(timer);
+
+      score = 0;
+      pairs = 0;
+      pick = [];
+      readMap = {};
+      
+      wcRound = 16;
+      wcMatches = [];
+      wcCurrentMatch = 0;
+      wcWinners = [];
+
+      var area = document.getElementById("gridArea");
+      if (area) area.innerHTML = "";
+      var readTotalEl = document.getElementById("readTotal");
+      if (readTotalEl) readTotalEl.innerText = "0";
+
+      switchView(0);
+    }
+  </script>
+</body>
+</html>
